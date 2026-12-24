@@ -1,57 +1,74 @@
-# DoorWatch 👀
+# DoorWatch
 
-I created DoorWatch because my noise-cancelling headphones made it difficult to notice when someone entered my room. The idea was to build a simple device that would notify me on my PC whenever the door opened, without having to take off my headphones.
+A wireless door monitoring prototype combining Arduino firmware, ultrasonic distance sensing, Bluetooth serial communication and a Windows desktop alert application.
 
-## How it works
+## Overview
 
-DoorWatch uses an Arduino UNO R3, an HC-SR04 ultrasonic sensor, an HC-05 Bluetooth module and a breadboard with the necessary wiring.
+DoorWatch detects when a previously closed door opens and displays a red square in the top-right corner of the primary screen for 3.5 seconds, accompanied by a short beep. It runs in the background without taking keyboard focus.
 
-The Arduino powers the sensor and measures the distance to the door. When the measured distance exceeds 10 cm, the door is considered open. When the distance drops to 8 cm or less, it is considered closed. The difference between these thresholds helps prevent unwanted state changes.
+## Features
 
-The Arduino sends the door state to my PC through Bluetooth. A Python application receives the information and displays a small red square in the top-right corner of the screen, accompanied by a short beep, whenever the door changes from closed to open.
+- HC-SR04 ultrasonic distance sensing with hysteresis and three-sample confirmation.
+- HC-05 Bluetooth serial communication at 9600 baud.
+- Silent startup and automatic serial reconnection attempts.
+- Windows desktop alerts using Python, Tkinter and PySerial.
+- Start and stop scripts with automatic Python environment setup.
 
-Closing the door does not trigger a notification. I designed it this way because I only need to know when someone opens the door, not when they close it afterwards. Once the door is closed, the system is ready to detect the next opening.
+## System architecture
+
+```mermaid
+flowchart TD
+    A[HC-SR04 ultrasonic sensor] --> B[Arduino Uno R3]
+    B --> C[HC-05 Bluetooth module]
+    C --> D[Windows Python application]
+    D --> E[Visual and audio alert]
+```
+
+## Hardware
+
+| Component | Purpose |
+| --- | --- |
+| Arduino Uno R3 | Sensor processing and state detection |
+| HC-SR04 | Distance measurement |
+| HC-05 | Wireless serial link |
+| 1 kΩ and 2 kΩ resistors | Voltage divider for HC-05 RXD |
+| Breadboard and jumper wires | Electrical connections |
+| USB power supply | Arduino power |
+
+## Detection logic
+
+The firmware samples approximately every 100 ms. Three consecutive qualifying measurements are required to confirm a new state.
+
+| Distance | Interpretation |
+| --- | --- |
+| ≤ 8 cm | Closed candidate |
+| > 8 cm and ≤ 10 cm | Retain confirmed state |
+| > 10 cm or no echo | Open candidate |
+
+Confirmed states are transmitted on changes and approximately every 500 ms. The desktop application alerts only on a CLOSED-to-OPEN transition.
 
 ## Mechanical design
 
-I designed the enclosure in Autodesk Fusion 360 and printed it in PETG. It houses the Arduino, Bluetooth module, breadboard and ultrasonic sensor. The design includes a removable sensor holder, an opening for the USB cable and a sliding lid.
+The project includes a custom enclosure designed in Autodesk Fusion 360, with component mounts, a removable sensor retainer, USB access and a sliding lid. CAD files and project photographs are planned additions to this repository.
 
+## Getting started
 
+See the [installation, wiring and troubleshooting guide](docs/installation.md) for complete instructions.
 
-## Development
+1. Wire the modules and upload `firmware/DoorWatch/DoorWatch.ino` using Arduino IDE.
+2. Pair the HC-05 with Windows and verify its outgoing COM port. Change `PORT` in `software/doorwatch.py` if it is not COM8.
+3. Install Python 3 with Tkinter and pip.
+4. Open `software/` and run `Start DoorWatch.cmd`. Run `Stop DoorWatch.cmd` to stop monitoring.
 
-I used ChatGPT to assist with development and save time on the project.
+## Repository structure
 
+- `firmware/` — Arduino sketch.
+- `software/` — Windows application, dependencies and launch scripts.
+- `docs/` — Wiring, installation and troubleshooting instructions.
 
+## Limitations
 
-
-## Project structure
-
-```text
-DoorWatch/
-├── DoorWatch/
-│   └── DoorWatch.ino
-├── hardware/
-│   ├── DoorWatch - Editable.f3d
-│   ├── DoorWatch - Preview.png
-│   ├── 01 DoorWatch - Enclosure.stl
-│   ├── 02 DoorWatch - Sensor retainer.stl
-│   └── 03 DoorWatch - Lid.stl
-├── images/
-│   ├── BoxOuterLook.jpg
-│   ├── BoxFront.jpg
-│   ├── BoxInsideOf.jpg
-│   ├── BoxSensorLocking.jpg
-│   └── BoxSensorOutsideInside.jpg
-├── doorwatch.py
-├── requirements.txt
-├── Start DoorWatch.cmd
-├── Stop DoorWatch.cmd
-├── README.md
-└── .gitignore
-```
-The `hardware` folder contains the Fusion 360 design and STL files, while the `images` folder contains photographs of the project.
-
-
-Keep the original folder structure when downloading the project. The Arduino sketch is located inside the inner `DoorWatch` folder, while the Python application, requirements and launch scripts are located in the main folder. Images and hardwere folders are removeble if you want.
-
+- The desktop application is Windows-specific.
+- A missing ultrasonic echo is interpreted as an open door, including when alignment or sensor faults cause missing readings.
+- Openings during Bluetooth disconnection cannot be recovered.
+- Bluetooth reconnection reliability depends on the module and Windows serial driver. The system is a prototype, not a certified security alarm.
